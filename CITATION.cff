@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Si cet outil vous a servi dans un travail publié, merci de le citer comme indiqué ci-dessous."
+type: software
+title: "Sous-titres : sous-titres en direct, traduits et attribués à chaque intervenant"
+abstract: >-
+  Sous-titres en direct, traduits entre deux langues et attribués à chaque intervenant, pour suivre ou donner une intervention.
+authors:
+  - family-names: Mazas
+    given-names: Baptiste
+repository-code: "https://github.com/baptistemazas-nutrition/sous-titres"
+url: "https://baptistemazas-nutrition.github.io/sous-titres/"
+keywords:
+  - accessibilité
+  - traduction
+  - sous-titrage
