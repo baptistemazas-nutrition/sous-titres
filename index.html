@@ -82,13 +82,13 @@ dialog{max-width:94vw}
 <dialog id="modal"><form><h3>Intervenant</h3><label>Prénom<input id="mn" autocomplete="off"></label><label>Langue parlée<select id="ml"></select></label><div class="mb"><button id="mdel" class="ghost">Supprimer</button><span></span><button id="mcancel" class="ghost">Annuler</button><button id="mok" class="go">Enregistrer</button></div></form></dialog>
 <dialog id="vdlg"><form><h3>🎙 Apprendre les voix</h3><p id="vtxt" style="color:#cfd3e0;font-size:18px;line-height:1.5;max-width:460px"></p><div style="height:10px;background:#222;border-radius:6px;overflow:hidden;margin:10px 0 18px"><div id="vbar" style="height:100%;width:0;background:linear-gradient(90deg,#5b8cff,#2fd39a)"></div></div><div class="mb"><button id="vstop" class="ghost">Désactiver</button><span></span><button id="vcancel" class="ghost">Fermer</button><button id="vnext" class="go">Commencer</button></div></form></dialog>
 <dialog id="pdlg"><form><h3>✨ Mode Pro — reconnaissance des voix</h3><p style="color:#9aa0b4;font-size:14px;line-height:1.5;max-width:460px">Reconnaît automatiquement <b>qui parle</b> (Intervenant 1, 2, 3…), <b>la langue de chacun</b> et traduit dans les deux sens, sans appuyer sur aucune touche. Service Soniox (≈ 0,12 $ par heure). Colle ta clé API Soniox : elle reste uniquement dans ce navigateur.</p><label>Clé API Soniox<input id="pkey" autocomplete="off" placeholder="colle ta clé ici"></label><label>Langue A<select id="pla"></select></label><label>Langue B<select id="plb"></select></label><div class="mb"><button id="poff" class="ghost">Désactiver</button><span></span><button id="pcancel" class="ghost">Annuler</button><button id="pok" class="go">Activer</button></div></form></dialog>
-<dialog id="sdlg"><form><h3>📁 Enregistrements</h3><p class="hint">L'audio et le texte intégral (original + traduction) restent sur cet appareil. <b>Partager</b> envoie les deux fichiers où tu veux (Claude, mail, Drive) ; <b>Synthèse</b> copie le texte avec une consigne prête à coller dans Claude.</p><div id="slist"></div><div class="mb"><span></span><button id="sclose" type="button" class="ghost">Fermer</button></div></form></dialog>
+<dialog id="sdlg"><form><h3>📁 Enregistrements</h3><p class="hint">Le texte intégral (original + traduction) et, sur ordinateur, l'audio restent sur cet appareil. <b>Partager</b> envoie les deux fichiers où tu veux (Claude, mail, Drive) ; <b>Synthèse</b> copie le texte avec une consigne prête à coller dans Claude.</p><div id="slist"></div><div class="mb"><span></span><button id="sclose" type="button" class="ghost">Fermer</button></div></form></dialog>
 <div id="log"><div class="empty" id="empty">Clique sur <b>▶ Démarrer</b> et parle.<br>Espace pour passer la parole · Échap pour les réglages</div></div>
 <script>
 const REC=(()=>{
 const $=i=>document.getElementById(i);
 const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-let want=ls("recOn")!=="0",stream=null,mr=null,S=null,t0=0,tick=null,wl=null,dbp=null,n=0,pend=[],saveT=null,cache={},last=null;
+let want=ls("recOn")!=="0",stream=null,mr=null,S=null,t0=0,tick=null,wl=null,dbp=null,n=0,pend=[],saveT=null,cache={},last=null,live=false;
 const pad=x=>String(x).padStart(2,"0");
 const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000));return (s>=3600?pad(Math.floor(s/3600))+":":"")+pad(Math.floor(s/60)%60)+":"+pad(s%60)};
 const mins=ms=>ms<60000?Math.round(ms/1000)+" s":Math.round(ms/60000)+" min";
@@ -97,28 +97,30 @@ const run=async(st,m,f)=>{const d=await db();return new Promise((res,rej)=>{cons
 const put=()=>{const x=S||last;return x?run("s","readwrite",s=>s.put(x)).catch(()=>{}):Promise.resolve()};
 const soon=()=>{clearTimeout(saveT);saveT=setTimeout(put,1500)};
 const list=()=>run("s","readonly",s=>s.getAll());
-const now=()=>mr?Date.now()-t0:0;
+const now=()=>live?Date.now()-t0:0;
 const ext=s=>(s.mime||"").includes("mp4")?"m4a":"webm";
 const lock=async()=>{try{wl=await navigator.wakeLock?.request("screen")}catch(e){}};
-document.addEventListener("visibilitychange",()=>{if(mr&&document.visibilityState==="visible")lock()});
-addEventListener("beforeunload",e=>{if(mr){put();e.preventDefault();e.returnValue=""}});
-function ui(){$("rect").textContent=mr?hms(now()):"";document.body.classList.toggle("rec",!!mr);window.corner&&corner()}
+document.addEventListener("visibilitychange",()=>{if(live&&document.visibilityState==="visible")lock()});
+addEventListener("beforeunload",e=>{if(live){put();e.preventDefault();e.returnValue=""}});
+function ui(){$("rect").textContent=live?hms(now()):"";document.body.classList.toggle("rec",live);window.corner&&corner()}
 function mark(){$("recb").classList.toggle("act",want);$("recb").textContent=want?"⏺ Enregistrement activé":"⏺ Enregistrer"}
-async function begin(mode,langs){
- if(mr)await end(true);
- if(!want||!window.MediaRecorder)return null;
- stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
- const mime=["audio/webm;codecs=opus","audio/mp4;codecs=mp4a.40.2","audio/mp4","audio/webm"].find(m=>MediaRecorder.isTypeSupported(m))||"";
- last=null;mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:48000}:{});
- S={id:Date.now(),mode,langs,mime:mr.mimeType||mime,lines:[],dur:0,end:0};n=0;pend=[];
+async function begin(mode,langs,withAudio=true){
+ if(live)await end(true);
+ if(!want)return null;
+ let mime="";
+ if(withAudio&&window.MediaRecorder){
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
+  mime=["audio/webm;codecs=opus","audio/mp4;codecs=mp4a.40.2","audio/mp4","audio/webm"].find(m=>MediaRecorder.isTypeSupported(m))||"";
+  mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:48000}:{})}
+ last=null;S={id:Date.now(),mode,langs,audio:!!mr,mime:mr?(mr.mimeType||mime):"",lines:[],dur:0,end:0};n=0;pend=[];
  const id=S.id;
- mr.ondataavailable=e=>{if(!e.data.size)return;const i=n++;pend.push(e.data.arrayBuffer().then(b=>run("c","readwrite",s=>s.add({s:id,i,b}))).catch(()=>{}))};
- mr.start(4000);t0=Date.now();put();navigator.storage?.persist?.();lock();
+ if(mr){mr.ondataavailable=e=>{if(!e.data.size)return;const i=n++;pend.push(e.data.arrayBuffer().then(b=>run("c","readwrite",s=>s.add({s:id,i,b}))).catch(()=>{}))};mr.start(4000)}
+ live=true;t0=Date.now();put();navigator.storage?.persist?.();lock();
  tick=setInterval(ui,1000);ui();return stream}
 async function end(quiet,id){
- if(!mr||(id&&S&&S.id!==id))return;const m=mr;clearInterval(tick);
- await new Promise(r=>{m.onstop=r;try{m.stop()}catch(e){r()}});
- const dur=now();mr=null;stream&&stream.getTracks().forEach(t=>t.stop());stream=null;
+ if(!live||(id&&S&&S.id!==id))return;clearInterval(tick);
+ if(mr){const m=mr;await new Promise(r=>{m.onstop=r;try{m.stop()}catch(e){r()}})}
+ const dur=now();live=false;mr=null;stream&&stream.getTracks().forEach(t=>t.stop());stream=null;
  await Promise.all(pend);S.end=Date.now();S.dur=dur;await put();
  const sid=S.id;last=S;S=null;try{wl&&wl.release()}catch(e){}wl=null;ui();if(!quiet)show(sid)}
 function line(o){if(!S)return o;S.lines.push(o=Object.assign({t:now()},o));soon();return o}
@@ -139,7 +141,7 @@ const flash=(b,t)=>{const o=b.dataset.o||(b.dataset.o=b.textContent);b.textConte
 async function show(hi){
  const L=(await list()).sort((a,b)=>b.id-a.id);cache={};L.forEach(s=>cache[s.id]=s);
  const B=(a,t,c)=>'<button type="button" data-a="'+a+'"'+(c?' class="'+c+'"':'')+'>'+t+'</button>';
- $("slist").innerHTML=L.length?L.map(s=>{const live=S&&S.id===s.id;return '<div class="srow'+(s.id===hi||live?" new":"")+'" data-id="'+s.id+'"><div class="sh"><b>'+new Date(s.id).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+' · '+new Date(s.id).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</b><span>'+mins(dur(s))+' · '+s.lines.length+' phrases'+(live?' · ⏺ en cours':s.end?'':' · interrompu')+'</span></div><div class="sb">'+B("play","▶ Écouter")+B("share","📤 Partager","go")+B("ai","✨ Synthèse")+B("txt","📄 Texte")+B("audio","🎧 Audio")+(live?"":B("del","🗑","ghost"))+'</div></div>'}).join(""):'<p class="hint">Aucun enregistrement pour l\'instant. Active <b>⏺ Enregistrer</b> puis <b>▶ Démarrer</b>.</p>';
+ $("slist").innerHTML=L.length?L.map(s=>{const cur=S&&S.id===s.id;return '<div class="srow'+(s.id===hi||cur?" new":"")+'" data-id="'+s.id+'"><div class="sh"><b>'+new Date(s.id).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+' · '+new Date(s.id).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</b><span>'+mins(dur(s))+' · '+s.lines.length+' phrases'+(s.audio===false?' · texte seul':'')+(cur?' · ⏺ en cours':s.end?'':' · interrompu')+'</span></div><div class="sb">'+(s.audio===false?"":B("play","▶ Écouter"))+B("share","📤 Partager","go")+B("ai","✨ Synthèse")+B("txt","📄 Texte")+(s.audio===false?"":B("audio","🎧 Audio"))+(cur?"":B("del","🗑","ghost"))+'</div></div>'}).join(""):'<p class="hint">Aucun enregistrement pour l\'instant. Active <b>⏺ Enregistrer</b> puis <b>▶ Démarrer</b>.</p>';
  if(!$("sdlg").open)$("sdlg").showModal()}
 $("slist").onclick=async e=>{
  const b=e.target.closest("button[data-a]");if(!b)return;const row=b.closest(".srow"),s=cache[row.dataset.id],a=b.dataset.a;
@@ -149,15 +151,15 @@ $("slist").onclick=async e=>{
  if(a==="audio")dl(await audio(s),fname(s,ext(s)));
  if(a==="play"){if(row.querySelector("audio"))return;const au=document.createElement("audio");au.controls=true;au.src=URL.createObjectURL(await audio(s));row.appendChild(au);au.play().catch(()=>{})}
  if(a==="share"){
-  if(!b._f){b._f=[new File([await audio(s)],fname(s,ext(s)),{type:(s.mime||"audio/webm").split(";")[0]}),new File([text(s)],fname(s,"txt"),{type:"text/plain"})];if(navigator.userActivation&&!navigator.userActivation.isActive){b.textContent="📤 Prêt : touche pour envoyer";return}}
+  if(!b._f){b._f=[new File([text(s)],fname(s,"txt"),{type:"text/plain"})];if(s.audio!==false)b._f.unshift(new File([await audio(s)],fname(s,ext(s)),{type:(s.mime||"audio/webm").split(";")[0]}));if(navigator.userActivation&&!navigator.userActivation.isActive){b.textContent="📤 Prêt : touche pour envoyer";return}}
   const f=b._f;b._f=null;b.textContent="📤 Partager";
   if(navigator.canShare&&navigator.canShare({files:f}))navigator.share({files:f,title:fname(s,"").slice(0,-1)}).catch(()=>{});else f.forEach(x=>dl(x,x.name))}
  if(a==="del"&&confirm("Supprimer définitivement cet enregistrement (audio et texte) ?")){const k=await run("c","readonly",st=>st.index("s").getAllKeys(s.id));await run("c","readwrite",st=>{k.forEach(x=>st.delete(x))});await run("s","readwrite",st=>st.delete(s.id));show()}};
-$("recb").onclick=()=>{want=!want;try{localStorage.setItem("recOn",want?"1":"0")}catch(e){}mark();if(mr||document.body.classList.contains("on"))$("st").textContent="Réglage appliqué au prochain ▶ Démarrer"};
+$("recb").onclick=()=>{want=!want;try{localStorage.setItem("recOn",want?"1":"0")}catch(e){}mark();if(live||document.body.classList.contains("on"))$("st").textContent="Réglage appliqué au prochain ▶ Démarrer"};
 $("sess").onclick=()=>show();
 $("sclose").onclick=()=>$("sdlg").close();
 mark();
-return {begin,end,line,setLines,now,touch:soon,id:()=>S&&S.id,on:()=>!!mr,clock:()=>hms(now()),want:()=>want}})();
+return {begin,end,line,setLines,now,touch:soon,id:()=>S&&S.id,on:()=>live,clock:()=>hms(now()),want:()=>want}})();
 </script>
 <script>
 const $=i=>document.getElementById(i);
@@ -200,13 +202,14 @@ async function update(text,final){
 async function start(){
  if(!SR){$("st").textContent="Ouvre cette page avec Google Chrome";return}
  if(start.busy)return;start.busy=true;
- let recOk=false;try{recOk=!!(await REC.begin("Gratuit",P.map(p=>code(p.l))))}catch(e){$("st").textContent="Enregistrement audio impossible (micro refusé ?) : sous-titres seuls"}
+ const phone=matchMedia("(pointer:coarse)").matches&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ let recOk=false;try{await REC.begin("Gratuit",P.map(p=>code(p.l)),!phone);recOk=REC.on()}catch(e){$("st").textContent="Enregistrement audio impossible (micro refusé ?) : sous-titres seuls"}
  P.forEach((p,i)=>local("ok",code(p.l),target(i)).catch(()=>{}));
  rec=new SR();rec.lang=P[cur].l;rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{let interim="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];if(r.isFinal)update(r[0].transcript.trim(),true);else interim+=r[0].transcript}if(interim.trim())update(interim.trim(),false)};
  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){on=false;$("st").textContent="Micro refusé : icône à gauche de l'adresse → Micro → Autoriser"}else if(e.error==="audio-capture"){$("st").textContent="Aucun micro : choisis « Micro MacBook Pro » dans les réglages du site"}};
  rec.onend=()=>{if(live){live.classList.remove("live");live=null}if(on)setTimeout(()=>{try{rec.lang=P[cur].l;rec.start()}catch(e){}},80)};
- start.busy=false;on=true;rec.start();document.body.classList.add("on");$("go").textContent="■ Arrêter";$("st").textContent=recOk?(matchMedia("(pointer:coarse)").matches?"⏺ Enregistre · si aucun sous-titre n'apparaît sur ce téléphone, passe en ✨ Mode Pro":"⏺ Micro actif · session enregistrée"):"Micro actif";corner();
+ start.busy=false;on=true;rec.start();document.body.classList.add("on");$("go").textContent="■ Arrêter";$("st").textContent=recOk?(phone?"⏺ Texte intégral enregistré (l'audio s'enregistre depuis un ordinateur)":"⏺ Micro actif · audio et texte enregistrés"):"Micro actif";corner();
 }
 function stop(){on=false;rec&&rec.stop();document.body.classList.remove("on");$("go").textContent="▶ Démarrer";$("st").textContent=REC.on()?"Finalisation de l'enregistrement…":"Arrêté";corner();const sid=REC.id();if(REC.on())setTimeout(()=>REC.end(false,sid).then(()=>{if(!on)$("st").textContent="Arrêté · enregistrement sauvegardé"}),1500)}
 function corner(){$("corner").textContent=(vauto?"🎙 "+P[cur].n:auto?"Auto langue":P[cur].n)+" · "+(on?"● en écoute":"arrêté")+(REC.on()?" · ⏺ "+REC.clock():"")}
