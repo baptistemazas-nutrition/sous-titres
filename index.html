@@ -209,7 +209,7 @@ let turn=0,cur=0,auto=false,rec,on=false,size=56,live=null,seq=0,timer=null,last
 const save=()=>{try{localStorage.setItem("spk",JSON.stringify(P))}catch(e){}};
 const code=v=>v==="zh-CN"?"zh":v.slice(0,2);
 const fix=t=>t.replace(/(small |little )?lipoprotein\s*(petit|little|small)?\s*\(?a\)?(?=[\s.,;:!?]|$)/gi,"Lp(a)").replace(/lipoprot\w*\s*petit\s*a\b/gi,"Lp(a)").replace(/\bLP ?\(a\)|\bLPA\b/gi,"Lp(a)").replace(/\b(obese (patients|people|subjects)|patients in obesity|patients in a situation of obesity|obesity patients)\b/gi,"patients with obesity").replace(/\bnon-obese\b/gi,"without obesity");
-const KEY=/(Lp\(a\)|(?<![\p{L}])(LDL|HDL|HbA1c|GLP-1|PCSK9|apolipoprot\p{L}*\s?B|obesity|obésité|diabetes|diabète|cardiovascula\p{L}*|risk|risque|cholest\p{L}*|insulin\p{L}*|statin\p{L}*|study|étude|treatment|traitement|nutrition\p{L}*|sport\p{L}*|mortality|mortalité|survival|survie|cohort\p{L}*)(?![\p{L}]))/giu;
+const KEY=/(Lp\(a\)|(?<![\p{L}])(LDL|HDL|HbA1c|GLP-1|PCSK9|apolipoprot\p{L}*\s?B|obesity|obésité|diabetes|diabète|cardiovascula\p{L}*|risk|risque|cholest\p{L}*|insulin\p{L}*|statin\p{L}*|study|étude|treatment|traitement|nutrition\p{L}*|sport\p{L}*|mortality|mortalité|survival|survie|cohort\p{L}*|levier\p{L}*|lever\p{L}*|frein\p{L}*|barrier\p{L}*|motivation\p{L}*)(?![\p{L}]))/giu;
 const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 window.__hl=t=>hl(t);const hl=t=>esc(t).replace(KEY,'<mark>$1</mark>').replace(/(^|[\s(])(\d+([.,]\d+)?\s?(%|mg\/dL|mg|kg|g\/L|mmol\/L|ans|years|ml)?)/g,'$1<mark class="n">$2</mark>');
 const target=i=>{const own=code(P[i].l);const o=P.find((p,j)=>j!==i&&code(p.l)!==own);return o?code(o.l):(own==="fr"?"en":"fr")};
