@@ -52,11 +52,27 @@ dialog input,dialog select{font:inherit;font-size:17px;padding:10px 12px;border-
 .mb{display:flex;gap:8px;align-items:center}.mb span{flex:1}.ghost{background:transparent}
 .line.cur .t{outline:2px solid color-mix(in srgb,var(--c) 70%,transparent);outline-offset:3px}
 .num{opacity:.55;font-weight:600}
+.recb.act{background:#e5484d!important;border-color:#e5484d}
+.rect{display:none;align-items:center;gap:7px;color:#ff6b6b;font-weight:800;font-variant-numeric:tabular-nums}
+.rect::before{content:"";width:10px;height:10px;border-radius:50%;background:#ff4d4d;animation:b 1.2s steps(1) infinite}
+.rec .rect{display:inline-flex}
+dialog{max-width:94vw}
+.hint{color:#9aa0b4;font-size:14px;line-height:1.5;margin:0 0 14px;max-width:520px}
+#slist{display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow-y:auto;margin-bottom:16px}
+.srow{padding:14px;border-radius:14px;background:#1b1e29;border:1px solid rgba(255,255,255,.08)}
+.srow.new{border-color:#e5484d}
+.sh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:10px}
+.sh span{color:#9aa0b4;font-size:13px}
+.sb{display:flex;flex-wrap:wrap;gap:8px}
+.sb button{font-size:14px;padding:8px 12px}
+.srow audio{width:100%;margin-top:10px}
 </style></head><body>
 <div class="bar">
-<div class="brand">Live<span>Subtitles</span></div>
+<div class="brand">Live<span>Subtitles</span></div><span class="rect" id="rect"></span>
 <div id="spk" class="seg"></div><button id="add">+ Personne</button><button id="vx" class="autob">🎙 Voix auto (gratuit)</button><button id="ma" class="autob">Auto langue</button><button id="pro" class="autob">✨ Mode Pro</button>
+<button id="recb" class="autob recb" title="Enregistre l'audio de toute la session en plus des sous-titres">⏺ Enregistrer</button>
 <button class="go" id="go">▶ Démarrer</button>
+<button id="sess">📁 Enregistrements</button>
 <button id="minus">A−</button><button id="plus">A+</button>
 <button id="clear">Effacer</button>
 <button id="hide">Plein écran sous-titres</button>
@@ -66,7 +82,83 @@ dialog input,dialog select{font:inherit;font-size:17px;padding:10px 12px;border-
 <dialog id="modal"><form><h3>Intervenant</h3><label>Prénom<input id="mn" autocomplete="off"></label><label>Langue parlée<select id="ml"></select></label><div class="mb"><button id="mdel" class="ghost">Supprimer</button><span></span><button id="mcancel" class="ghost">Annuler</button><button id="mok" class="go">Enregistrer</button></div></form></dialog>
 <dialog id="vdlg"><form><h3>🎙 Apprendre les voix</h3><p id="vtxt" style="color:#cfd3e0;font-size:18px;line-height:1.5;max-width:460px"></p><div style="height:10px;background:#222;border-radius:6px;overflow:hidden;margin:10px 0 18px"><div id="vbar" style="height:100%;width:0;background:linear-gradient(90deg,#5b8cff,#2fd39a)"></div></div><div class="mb"><button id="vstop" class="ghost">Désactiver</button><span></span><button id="vcancel" class="ghost">Fermer</button><button id="vnext" class="go">Commencer</button></div></form></dialog>
 <dialog id="pdlg"><form><h3>✨ Mode Pro — reconnaissance des voix</h3><p style="color:#9aa0b4;font-size:14px;line-height:1.5;max-width:460px">Reconnaît automatiquement <b>qui parle</b> (Intervenant 1, 2, 3…), <b>la langue de chacun</b> et traduit dans les deux sens, sans appuyer sur aucune touche. Service Soniox (≈ 0,12 $ par heure). Colle ta clé API Soniox : elle reste uniquement dans ce navigateur.</p><label>Clé API Soniox<input id="pkey" autocomplete="off" placeholder="colle ta clé ici"></label><label>Langue A<select id="pla"></select></label><label>Langue B<select id="plb"></select></label><div class="mb"><button id="poff" class="ghost">Désactiver</button><span></span><button id="pcancel" class="ghost">Annuler</button><button id="pok" class="go">Activer</button></div></form></dialog>
+<dialog id="sdlg"><form><h3>📁 Enregistrements</h3><p class="hint">L'audio et le texte intégral (original + traduction) restent sur cet appareil. <b>Partager</b> envoie les deux fichiers où tu veux (Claude, mail, Drive) ; <b>Synthèse</b> copie le texte avec une consigne prête à coller dans Claude.</p><div id="slist"></div><div class="mb"><span></span><button id="sclose" type="button" class="ghost">Fermer</button></div></form></dialog>
 <div id="log"><div class="empty" id="empty">Clique sur <b>▶ Démarrer</b> et parle.<br>Espace pour passer la parole · Échap pour les réglages</div></div>
+<script>
+const REC=(()=>{
+const $=i=>document.getElementById(i);
+const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+let want=ls("recOn")!=="0",stream=null,mr=null,S=null,t0=0,tick=null,wl=null,dbp=null,n=0,pend=[],saveT=null,cache={},last=null;
+const pad=x=>String(x).padStart(2,"0");
+const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000));return (s>=3600?pad(Math.floor(s/3600))+":":"")+pad(Math.floor(s/60)%60)+":"+pad(s%60)};
+const mins=ms=>ms<60000?Math.round(ms/1000)+" s":Math.round(ms/60000)+" min";
+const db=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open("livesubtitles",1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("s",{keyPath:"id"});d.createObjectStore("c",{autoIncrement:true}).createIndex("s","s")};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+const run=async(st,m,f)=>{const d=await db();return new Promise((res,rej)=>{const t=d.transaction(st,m);let out;const r=f(t.objectStore(st));if(r)r.onsuccess=()=>out=r.result;t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})};
+const put=()=>{const x=S||last;return x?run("s","readwrite",s=>s.put(x)).catch(()=>{}):Promise.resolve()};
+const soon=()=>{clearTimeout(saveT);saveT=setTimeout(put,1500)};
+const list=()=>run("s","readonly",s=>s.getAll());
+const now=()=>mr?Date.now()-t0:0;
+const ext=s=>(s.mime||"").includes("mp4")?"m4a":"webm";
+const lock=async()=>{try{wl=await navigator.wakeLock?.request("screen")}catch(e){}};
+document.addEventListener("visibilitychange",()=>{if(mr&&document.visibilityState==="visible")lock()});
+addEventListener("beforeunload",e=>{if(mr){put();e.preventDefault();e.returnValue=""}});
+function ui(){$("rect").textContent=mr?hms(now()):"";document.body.classList.toggle("rec",!!mr);window.corner&&corner()}
+function mark(){$("recb").classList.toggle("act",want);$("recb").textContent=want?"⏺ Enregistrement activé":"⏺ Enregistrer"}
+async function begin(mode,langs){
+ if(mr)await end(true);
+ if(!want||!window.MediaRecorder)return null;
+ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
+ const mime=["audio/webm;codecs=opus","audio/mp4;codecs=mp4a.40.2","audio/mp4","audio/webm"].find(m=>MediaRecorder.isTypeSupported(m))||"";
+ last=null;mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:48000}:{});
+ S={id:Date.now(),mode,langs,mime:mr.mimeType||mime,lines:[],dur:0,end:0};n=0;pend=[];
+ const id=S.id;
+ mr.ondataavailable=e=>{if(!e.data.size)return;const i=n++;pend.push(e.data.arrayBuffer().then(b=>run("c","readwrite",s=>s.add({s:id,i,b}))).catch(()=>{}))};
+ mr.start(4000);t0=Date.now();put();navigator.storage?.persist?.();lock();
+ tick=setInterval(ui,1000);ui();return stream}
+async function end(quiet,id){
+ if(!mr||(id&&S&&S.id!==id))return;const m=mr;clearInterval(tick);
+ await new Promise(r=>{m.onstop=r;try{m.stop()}catch(e){r()}});
+ const dur=now();mr=null;stream&&stream.getTracks().forEach(t=>t.stop());stream=null;
+ await Promise.all(pend);S.end=Date.now();S.dur=dur;await put();
+ const sid=S.id;last=S;S=null;try{wl&&wl.release()}catch(e){}wl=null;ui();if(!quiet)show(sid)}
+function line(o){if(!S)return o;S.lines.push(o=Object.assign({t:now()},o));soon();return o}
+function setLines(a){if(!S)return;S.lines=a;soon()}
+async function audio(s){const c=await run("c","readonly",st=>st.index("s").getAll(s.id));c.sort((a,b)=>a.i-b.i);let b=new Blob(c.map(x=>x.b),{type:(s.mime||"audio/webm").split(";")[0]});
+ if(ext(s)==="webm"&&dur(s)){try{b=await (await import("https://cdn.jsdelivr.net/npm/fix-webm-duration@1.0.6/+esm")).default(b,dur(s),{logger:false})}catch(e){}}return b}
+const fdate=ts=>new Date(ts).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" à "+new Date(ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+const fname=(s,e)=>{const d=new Date(s.id);return "Session "+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+"h"+pad(d.getMinutes())+"."+e};
+const dur=s=>s.dur||(S&&S.id===s.id?now():s.lines.length?s.lines[s.lines.length-1].t:0);
+function text(s){
+ const who=[...new Set(s.lines.map(l=>l.who))];
+ let o="Session du "+fdate(s.id)+"\nDurée : "+mins(dur(s))+(s.end||(S&&S.id===s.id)?"":" (enregistrement interrompu)")+"\nTranscription : "+(s.mode==="Pro"?"Mode Pro (Soniox)":"mode gratuit (Chrome)")+"\nIntervenants : "+(who.join(", ")||"—")+"\n\n";
+ for(const l of s.lines){const tr=(l.tr||"").trim();o+="["+hms(l.t)+"] "+l.who+(l.sl?" ("+l.sl.toUpperCase()+")":"")+"\n"+l.o.trim()+"\n"+(tr&&tr!==l.o.trim()?"→ "+tr+"\n":"")+"\n"}
+ return o+(s.lines.length?"":"(aucune parole transcrite : l'audio reste disponible)\n")}
+const ask=s=>"Voici la transcription automatique, avec traduction, d'une session que j'ai enregistrée le "+fdate(s.id)+" (durée "+mins(dur(s))+"). La reconnaissance vocale peut contenir des erreurs : corrige-les d'après le contexte, sans rien inventer.\n\nFais-moi, en français :\n1. Un résumé en 5 lignes.\n2. Les idées et messages clés, intervenant par intervenant.\n3. Les points forts et les points faibles (données, méthode, arguments).\n4. Les chiffres et résultats importants.\n5. Les questions ouvertes, désaccords et prochaines étapes.\n6. Ce que je peux en retenir pour ma pratique et mes projets.\n\n--- TRANSCRIPTION ---\n\n"+text(s);
+function dl(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
+const flash=(b,t)=>{const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;setTimeout(()=>b.textContent=o,3500)};
+async function show(hi){
+ const L=(await list()).sort((a,b)=>b.id-a.id);cache={};L.forEach(s=>cache[s.id]=s);
+ const B=(a,t,c)=>'<button type="button" data-a="'+a+'"'+(c?' class="'+c+'"':'')+'>'+t+'</button>';
+ $("slist").innerHTML=L.length?L.map(s=>{const live=S&&S.id===s.id;return '<div class="srow'+(s.id===hi||live?" new":"")+'" data-id="'+s.id+'"><div class="sh"><b>'+new Date(s.id).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+' · '+new Date(s.id).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</b><span>'+mins(dur(s))+' · '+s.lines.length+' phrases'+(live?' · ⏺ en cours':s.end?'':' · interrompu')+'</span></div><div class="sb">'+B("play","▶ Écouter")+B("share","📤 Partager","go")+B("ai","✨ Synthèse")+B("txt","📄 Texte")+B("audio","🎧 Audio")+(live?"":B("del","🗑","ghost"))+'</div></div>'}).join(""):'<p class="hint">Aucun enregistrement pour l\'instant. Active <b>⏺ Enregistrer</b> puis <b>▶ Démarrer</b>.</p>';
+ if(!$("sdlg").open)$("sdlg").showModal()}
+$("slist").onclick=async e=>{
+ const b=e.target.closest("button[data-a]");if(!b)return;const row=b.closest(".srow"),s=cache[row.dataset.id],a=b.dataset.a;
+ if(S&&S.id===s.id)Object.assign(s,S);
+ if(a==="txt")dl(new Blob([text(s)],{type:"text/plain;charset=utf-8"}),fname(s,"txt"));
+ if(a==="ai"){const t=ask(s);try{await navigator.clipboard.writeText(t);flash(b,"✅ Copié : colle-le dans Claude")}catch(x){dl(new Blob([t],{type:"text/plain;charset=utf-8"}),fname(s,"txt").replace(".txt"," synthese.txt"))}}
+ if(a==="audio")dl(await audio(s),fname(s,ext(s)));
+ if(a==="play"){if(row.querySelector("audio"))return;const au=document.createElement("audio");au.controls=true;au.src=URL.createObjectURL(await audio(s));row.appendChild(au);au.play().catch(()=>{})}
+ if(a==="share"){
+  if(!b._f){b._f=[new File([await audio(s)],fname(s,ext(s)),{type:(s.mime||"audio/webm").split(";")[0]}),new File([text(s)],fname(s,"txt"),{type:"text/plain"})];if(navigator.userActivation&&!navigator.userActivation.isActive){b.textContent="📤 Prêt : touche pour envoyer";return}}
+  const f=b._f;b._f=null;b.textContent="📤 Partager";
+  if(navigator.canShare&&navigator.canShare({files:f}))navigator.share({files:f,title:fname(s,"").slice(0,-1)}).catch(()=>{});else f.forEach(x=>dl(x,x.name))}
+ if(a==="del"&&confirm("Supprimer définitivement cet enregistrement (audio et texte) ?")){const k=await run("c","readonly",st=>st.index("s").getAllKeys(s.id));await run("c","readwrite",st=>{k.forEach(x=>st.delete(x))});await run("s","readwrite",st=>st.delete(s.id));show()}};
+$("recb").onclick=()=>{want=!want;try{localStorage.setItem("recOn",want?"1":"0")}catch(e){}mark();if(mr||document.body.classList.contains("on"))$("st").textContent="Réglage appliqué au prochain ▶ Démarrer"};
+$("sess").onclick=()=>show();
+$("sclose").onclick=()=>$("sdlg").close();
+mark();
+return {begin,end,line,setLines,now,touch:soon,id:()=>S&&S.id,on:()=>!!mr,clock:()=>hms(now()),want:()=>want}})();
+</script>
 <script>
 const $=i=>document.getElementById(i);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -99,21 +191,25 @@ async function update(text,final){
  if(!live)live=newLine(i,sl,tl);
  const el=live;el.querySelector(".o").textContent=text;scroll();
  const id=++seq;
- const go=async()=>{const out=await tr(text,sl,tl,final);if(final||id===seq){el.querySelector(".t").innerHTML=hl(out);scroll()}};
+ const at=REC.now(),who=P[i].n;
+ const L=final?REC.line({t:at,who,sl,tl,o:text,tr:""}):null;
+ const go=async()=>{const out=await tr(text,sl,tl,final);if(L){L.tr=out;REC.touch()}if(final||id===seq){el.querySelector(".t").innerHTML=hl(out);scroll()}};
  if(final){clearTimeout(timer);el.classList.remove("live");live=null;lastQ="";go()}
  else if(text!==lastQ){lastQ=text;clearTimeout(timer);timer=setTimeout(go,60)}
 }
-function start(){
+async function start(){
  if(!SR){$("st").textContent="Ouvre cette page avec Google Chrome";return}
+ if(start.busy)return;start.busy=true;
+ let recOk=false;try{recOk=!!(await REC.begin("Gratuit",P.map(p=>code(p.l))))}catch(e){$("st").textContent="Enregistrement audio impossible (micro refusé ?) : sous-titres seuls"}
  P.forEach((p,i)=>local("ok",code(p.l),target(i)).catch(()=>{}));
  rec=new SR();rec.lang=P[cur].l;rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{let interim="";for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];if(r.isFinal)update(r[0].transcript.trim(),true);else interim+=r[0].transcript}if(interim.trim())update(interim.trim(),false)};
  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){on=false;$("st").textContent="Micro refusé : icône à gauche de l'adresse → Micro → Autoriser"}else if(e.error==="audio-capture"){$("st").textContent="Aucun micro : choisis « Micro MacBook Pro » dans les réglages du site"}};
  rec.onend=()=>{if(live){live.classList.remove("live");live=null}if(on)setTimeout(()=>{try{rec.lang=P[cur].l;rec.start()}catch(e){}},80)};
- on=true;rec.start();document.body.classList.add("on");$("go").textContent="■ Arrêter";$("st").textContent="Micro actif";corner();
+ start.busy=false;on=true;rec.start();document.body.classList.add("on");$("go").textContent="■ Arrêter";$("st").textContent=recOk?(matchMedia("(pointer:coarse)").matches?"⏺ Enregistre · si aucun sous-titre n'apparaît sur ce téléphone, passe en ✨ Mode Pro":"⏺ Micro actif · session enregistrée"):"Micro actif";corner();
 }
-function stop(){on=false;rec&&rec.stop();document.body.classList.remove("on");$("go").textContent="▶ Démarrer";$("st").textContent="Arrêté";corner()}
-function corner(){$("corner").textContent=(vauto?"🎙 "+P[cur].n:auto?"Auto langue":P[cur].n)+" · "+(on?"● en écoute":"arrêté")}
+function stop(){on=false;rec&&rec.stop();document.body.classList.remove("on");$("go").textContent="▶ Démarrer";$("st").textContent=REC.on()?"Finalisation de l'enregistrement…":"Arrêté";corner();const sid=REC.id();if(REC.on())setTimeout(()=>REC.end(false,sid).then(()=>{if(!on)$("st").textContent="Arrêté · enregistrement sauvegardé"}),1500)}
+function corner(){$("corner").textContent=(vauto?"🎙 "+P[cur].n:auto?"Auto langue":P[cur].n)+" · "+(on?"● en écoute":"arrêté")+(REC.on()?" · ⏺ "+REC.clock():"")}
 $("add").onclick=()=>{P.push({n:"Personne "+(P.length+1),l:"en-US"});save();draw();edit(P.length-1)};
 $("ma").onclick=()=>{auto=!auto;draw()};
 $("go").onclick=()=>on?stop():start();
@@ -156,18 +252,24 @@ $("pok").onclick=e=>{e.preventDefault();const k=$("pkey").value.trim();if(k){sv(
 $("poff").onclick=e=>{e.preventDefault();sv("pkey",null);$("pdlg").close();mark()};
 $("pcancel").onclick=e=>{e.preventDefault();$("pdlg").close()};
 mark();
-let client=null,fin=[],nonfin=[],running=false;
+let client=null,fin=[],nonfin=[],running=false,all=[],lastSave=0,finished=null;
+function full(){const A=g("pla")||"fr",B=g("plb")||"en",out=[];let c=null;for(const t of all){const sp=t.speaker||"1";if((t.translation_status||"none")!=="translation"){if(!c||c.sp!==sp){c={sp,o:"",tr:"",lang:t.language,t:t.start_ms||0};out.push(c)}c.o+=t.text;if(t.language)c.lang=t.language}else{for(let i=out.length-1;i>=0;i--)if(out[i].sp===sp){out[i].tr+=t.text;break}}}
+ return out.filter(x=>x.o.trim()).map(x=>({t:x.t,who:names[x.sp]||("Intervenant "+x.sp),sl:x.lang||"",tl:x.lang?(x.lang===A?B:A):"",o:x.o.trim(),tr:x.tr.trim()}))}
 const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 function segs(){const out=[];let cur=null;for(const t of fin.concat(nonfin)){const st=t.translation_status||"none";const sp=t.speaker||"1";if(st!=="translation"){if(!cur||cur.sp!==sp){cur={sp,orig:"",tr:"",lang:t.language,live:false};out.push(cur)}cur.orig+=t.text;if(t.language)cur.lang=t.language;if(!t.is_final)cur.live=true}else{let s=null;for(let i=out.length-1;i>=0;i--)if(out[i].sp===sp){s=out[i];break}(s||cur||(cur={sp,orig:"",tr:"",live:false},out.push(cur),cur)).tr+=t.text;if(!t.is_final&&s)s.live=true}}return out}
 function render(){const L=$("log");const ss=segs().filter(s=>s.orig.trim()||s.tr.trim()).slice(-30);L.innerHTML=ss.map((s,k)=>{const i=(+s.sp-1)%COL.length;const nm=names[s.sp]||("Intervenant "+s.sp);const la=(s.lang||"").toUpperCase();const ta=la?(la===(g("pla")||"fr").toUpperCase()?(g("plb")||"en"):(g("pla")||"fr")).toUpperCase():"";return '<div class="line'+(s.live?" live":"")+(i%2?" r":"")+'" style="--c:'+COL[i<0?0:i]+'"><div class="who" data-sp="'+s.sp+'" style="cursor:pointer" title="Cliquer pour nommer">● '+esc(nm)+(la?' · '+la+' → '+ta:'')+' <span class="num">#'+(k+1)+'</span></div><div class="t" dir="auto">'+window.__hl(s.tr.trim()||"…")+'</div><div class="o" dir="auto">'+esc(s.orig.trim())+'</div></div>'}).join("")||'<div class="empty">Parle : les voix sont reconnues automatiquement.</div>';L.scrollTop=L.scrollHeight}
-$("log").addEventListener("click",e=>{const w=e.target.closest(".who[data-sp]");if(!w||!proOn())return;const sp=w.dataset.sp;const n=prompt("Prénom de l'intervenant "+sp+" :",names[sp]||"");if(n!==null){names[sp]=n.trim()||undefined;sv("pnames",JSON.stringify(names));render()}});
-async function proStart(){const {SonioxClient}=await import("https://cdn.jsdelivr.net/npm/@soniox/speech-to-text-web@1.4.0/+esm");
- fin=[];nonfin=[];$("log").innerHTML="";client=new SonioxClient({apiKey:g("pkey")});running=true;
- client.start({model:"stt-rt-v6",enableSpeakerDiarization:true,enableLanguageIdentification:true,enableEndpointDetection:true,languageHints:[g("pla")||"fr",g("plb")||"en"],translation:{type:"two_way",language_a:g("pla")||"fr",language_b:g("plb")||"en"},
-  onPartialResult(r){for(const t of r.tokens)if(t.is_final)fin.push(t);nonfin=r.tokens.filter(t=>!t.is_final);if(fin.length>4000)fin=fin.slice(-3000);render()},
-  onError(status,msg){$("st").textContent="Mode Pro : "+(msg||status)+" — vérifie ta clé";running=false;document.body.classList.remove("on");$("go").textContent="▶ Démarrer"},
-  onFinished(){running=false}});
- document.body.classList.add("on");$("go").textContent="■ Arrêter";$("st").textContent="Mode Pro · voix reconnues automatiquement"}
-function proStop(){try{client&&client.stop()}catch(e){}running=false;document.body.classList.remove("on");$("go").textContent="▶ Démarrer";$("st").textContent="Arrêté"}
+$("log").addEventListener("click",e=>{const w=e.target.closest(".who[data-sp]");if(!w||!proOn())return;const sp=w.dataset.sp;const n=prompt("Prénom de l'intervenant "+sp+" :",names[sp]||"");if(n!==null){names[sp]=n.trim()||undefined;sv("pnames",JSON.stringify(names));render();window.REC.setLines(full())}});
+async function proStart(){if(proStart.busy)return;proStart.busy=true;try{await proStart2()}finally{proStart.busy=false}}
+async function proStart2(){const {SonioxClient}=await import("https://cdn.jsdelivr.net/npm/@soniox/speech-to-text-web@1.4.0/+esm");
+ let st=null;try{st=await window.REC.begin("Pro",[g("pla")||"fr",g("plb")||"en"])}catch(e){$("st").textContent="Enregistrement audio impossible (micro refusé ?) : sous-titres seuls"}
+ fin=[];nonfin=[];all=[];lastSave=0;$("log").innerHTML="";client=new SonioxClient({apiKey:g("pkey")});running=true;finished=new Promise(r=>client._done=r);
+ client.start({model:"stt-rt-v6",enableSpeakerDiarization:true,enableLanguageIdentification:true,enableEndpointDetection:true,languageHints:[g("pla")||"fr",g("plb")||"en"],translation:{type:"two_way",language_a:g("pla")||"fr",language_b:g("plb")||"en"},...(st?{stream:st}:{}),
+  onPartialResult(r){for(const t of r.tokens)if(t.is_final){fin.push(t);all.push(t)}if(Date.now()-lastSave>3000){lastSave=Date.now();window.REC.setLines(full())}nonfin=r.tokens.filter(t=>!t.is_final);if(fin.length>4000)fin=fin.slice(-3000);render()},
+  onError(status,msg){$("st").textContent="Mode Pro : "+(msg||status)+" — vérifie ta clé";running=false;document.body.classList.remove("on");$("go").textContent="▶ Démarrer";window.REC.setLines(full());window.REC.end()},
+  onFinished(){running=false;client&&client._done&&client._done()}});
+ document.body.classList.add("on");$("go").textContent="■ Arrêter";$("st").textContent=st?"⏺ Mode Pro · session enregistrée":"Mode Pro · voix reconnues automatiquement"}
+async function proStop(){try{client&&client.stop()}catch(e){}running=false;document.body.classList.remove("on");$("go").textContent="▶ Démarrer";
+ if(!window.REC.on()){$("st").textContent="Arrêté";return}$("st").textContent="Finalisation de l'enregistrement…";const id=window.REC.id();
+ await Promise.race([finished,new Promise(r=>setTimeout(r,4000))]);window.REC.setLines(full());await window.REC.end(false,id);$("st").textContent="Arrêté · enregistrement sauvegardé"}
 $("go").addEventListener("click",e=>{if(!proOn())return;e.stopImmediatePropagation();running?proStop():proStart()},true);
 </script></body></html>
