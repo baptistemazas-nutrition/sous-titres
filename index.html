@@ -66,24 +66,61 @@ dialog{max-width:94vw}
 .sb{display:flex;flex-wrap:wrap;gap:8px}
 .sb button{font-size:14px;padding:8px 12px}
 .srow audio{width:100%;margin-top:10px}
+.bar{justify-content:space-between;gap:10px 18px;padding:10px 16px}
+.z{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.z1{gap:12px;min-width:0}
+.st{margin-left:0}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9aa0b4;cursor:help}
+.z3 .go{min-width:150px;font-size:16px;padding:11px 18px}
+.z3 .recb:not(.act){color:#9aa0b4}
+.modes{font-size:12px;font-weight:600;color:#d9ccff;background:rgba(124,92,255,.16);border:1px solid rgba(124,92,255,.35);padding:4px 10px;border-radius:999px}
+.modes:empty{display:none}
+#odlg{width:min(560px,calc(100vw - 20px));min-width:0;max-height:calc(100dvh - 20px);overflow-y:auto;padding:20px}
+.ohead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.ohead h3{margin:0}
+.og{border-top:1px solid rgba(255,255,255,.08);padding-top:12px;margin-top:6px}
+.og h4{margin:0 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9aa0b4}
+.orow{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;margin-bottom:10px}
+.orow button{width:100%}
+.orow p{margin:0;color:#cfd3e0;font-size:14px;line-height:1.4}
+.orow .pair{display:flex;gap:6px}.orow .pair button{flex:1}
+.empty{font-size:20px;line-height:1.8}
+@media (max-width:760px){
+ .bar{flex-direction:column;align-items:stretch;padding:10px 12px;gap:10px}
+ .z{justify-content:space-between}
+ .z2{justify-content:flex-start}
+ .z2 .lbl{width:100%}
+ .z2 .seg{max-width:100%;overflow-x:auto}
+ .z3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .z3 button{font-size:13px;padding:10px 6px}
+ .z3 .go{grid-column:1/-1;order:-1;font-size:18px;padding:14px}
+ .orow{grid-template-columns:1fr;gap:6px}
+ .orow p{font-size:13px}
+ .empty{font-size:17px}
+}
 </style></head><body>
 <div class="bar">
-<div class="brand">Live<span>Subtitles</span></div><span class="rect" id="rect"></span>
-<div id="spk" class="seg"></div><button id="add">+ Personne</button><button id="vx" class="autob">🎙 Voix auto (gratuit)</button><button id="ma" class="autob">Auto langue</button><button id="pro" class="autob">✨ Mode Pro</button>
-<button id="recb" class="autob recb" title="Enregistre l'audio de toute la session en plus des sous-titres">⏺ Enregistrer</button>
-<button class="go" id="go">▶ Démarrer</button>
-<button id="sess">📁 Enregistrements</button>
-<button id="minus">A−</button><button id="plus">A+</button>
-<button id="clear">Effacer</button>
-<button id="hide">Plein écran sous-titres</button>
-<span class="st"><span class="dot"></span><span id="st">Prêt · Espace ou 1-9 = qui parle · double-clic = modifier</span></span>
+<div class="z z1"><div class="brand">Live<span>Subtitles</span></div><span class="st"><span class="dot"></span><span id="st">Prêt</span></span><span class="rect" id="rect"></span><span id="modes" class="modes" title="Mode de reconnaissance en cours"></span></div>
+<div class="z z2"><span class="lbl" title="Touche le prénom de la personne qui parle, ou appuie sur Espace / 1-9. Double-clic pour renommer ou changer la langue.">Qui parle ?</span><div id="spk" class="seg"></div><button id="add" title="Ajouter un intervenant (prénom et langue)">+ Personne</button></div>
+<div class="z z3"><button id="recb" class="autob recb" title="Garde le texte intégral (et l'audio sur ordinateur) de toute la session">⏺ Enregistrer</button><button class="go" id="go" title="Lance ou arrête les sous-titres">▶ Démarrer</button><button id="sess" title="Écouter, télécharger, partager ou résumer tes sessions">📁 Sessions</button><button id="opt" title="Voix automatique, langue automatique, Mode Pro, taille du texte, plein écran">⚙ Réglages</button></div>
 </div>
 <div id="corner"></div>
 <dialog id="modal"><form><h3>Intervenant</h3><label>Prénom<input id="mn" autocomplete="off"></label><label>Langue parlée<select id="ml"></select></label><div class="mb"><button id="mdel" class="ghost">Supprimer</button><span></span><button id="mcancel" class="ghost">Annuler</button><button id="mok" class="go">Enregistrer</button></div></form></dialog>
 <dialog id="vdlg"><form><h3>🎙 Apprendre les voix</h3><p id="vtxt" style="color:#cfd3e0;font-size:18px;line-height:1.5;max-width:460px"></p><div style="height:10px;background:#222;border-radius:6px;overflow:hidden;margin:10px 0 18px"><div id="vbar" style="height:100%;width:0;background:linear-gradient(90deg,#5b8cff,#2fd39a)"></div></div><div class="mb"><button id="vstop" class="ghost">Désactiver</button><span></span><button id="vcancel" class="ghost">Fermer</button><button id="vnext" class="go">Commencer</button></div></form></dialog>
 <dialog id="pdlg"><form><h3>✨ Mode Pro — reconnaissance des voix</h3><p style="color:#9aa0b4;font-size:14px;line-height:1.5;max-width:460px">Reconnaît automatiquement <b>qui parle</b> (Intervenant 1, 2, 3…), <b>la langue de chacun</b> et traduit dans les deux sens, sans appuyer sur aucune touche. Service Soniox (≈ 0,12 $ par heure). Colle ta clé API Soniox : elle reste uniquement dans ce navigateur.</p><label>Clé API Soniox<input id="pkey" autocomplete="off" placeholder="colle ta clé ici"></label><label>Langue A<select id="pla"></select></label><label>Langue B<select id="plb"></select></label><div class="mb"><button id="poff" class="ghost">Désactiver</button><span></span><button id="pcancel" class="ghost">Annuler</button><button id="pok" class="go">Activer</button></div></form></dialog>
-<dialog id="sdlg"><form><h3>📁 Enregistrements</h3><p class="hint">Le texte intégral (original + traduction) et, sur ordinateur, l'audio restent sur cet appareil. <b>Partager</b> envoie les deux fichiers où tu veux (Claude, mail, Drive) ; <b>Synthèse</b> copie le texte avec une consigne prête à coller dans Claude.</p><div id="slist"></div><div class="mb"><span></span><button id="sclose" type="button" class="ghost">Fermer</button></div></form></dialog>
-<div id="log"><div class="empty" id="empty">Clique sur <b>▶ Démarrer</b> et parle.<br>Espace pour passer la parole · Échap pour les réglages</div></div>
+<dialog id="sdlg"><form><h3>📁 Sessions enregistrées</h3><p class="hint">Le texte intégral (original + traduction) et, sur ordinateur, l'audio restent sur cet appareil. <b>Partager</b> envoie les deux fichiers où tu veux (Claude, mail, Drive) ; <b>Synthèse</b> copie le texte avec une consigne prête à coller dans Claude.</p><div id="slist"></div><div class="mb"><span></span><button id="sclose" type="button" class="ghost">Fermer</button></div></form></dialog>
+<dialog id="odlg"><form><div class="ohead"><h3>⚙ Réglages</h3><button id="oclose" type="button" class="go">Fermer</button></div>
+<p class="hint">Les réglages sont gardés sur cet appareil. Les options actives sont en couleur.</p>
+<div class="og"><h4>Reconnaître qui parle</h4>
+<div class="orow"><button id="vx" type="button" class="autob">🎙 Voix auto</button><p>Gratuit. La page reconnaît chaque personne à sa voix, après 6 secondes d'apprentissage par personne.</p></div>
+<div class="orow"><button id="ma" type="button" class="autob">🌐 Langue auto</button><p>Gratuit. La page détecte la langue de chaque phrase et l'attribue à la personne qui parle cette langue.</p></div>
+<div class="orow"><button id="pro" type="button" class="autob">✨ Mode Pro</button><p>Payant (Soniox, environ 0,12 $ de l'heure, clé API). Voix et langues reconnues seules, sans toucher à rien.</p></div>
+<p class="hint">Sans option : touche le prénom de la personne qui parle (ou Espace pour passer à la suivante, 1 à 9 pour choisir).</p></div>
+<div class="og"><h4>Affichage</h4>
+<div class="orow"><span class="pair"><button id="minus" type="button" title="Texte plus petit">A−</button><button id="plus" type="button" title="Texte plus grand">A+</button></span><p>Taille des sous-titres.</p></div>
+<div class="orow"><button id="hide" type="button">⛶ Plein écran</button><p>Cache les boutons pour la salle ; Échap pour revenir.</p></div>
+<div class="orow"><button id="clear" type="button" class="ghost">Effacer l'écran</button><p>Vide les sous-titres affichés. Les sessions enregistrées sont gardées.</p></div></div>
+</form></dialog>
+<div id="log"><div class="empty" id="empty"><b>1.</b> Choisis <b>qui parle</b> en haut (ou une option automatique dans ⚙ Réglages)<br><b>2.</b> Laisse <b>⏺ Enregistrer : oui</b> pour garder le texte de la session<br><b>3.</b> Appuie sur <b>▶ Démarrer</b> et parle</div></div>
 <script>
 const REC=(()=>{
 const $=i=>document.getElementById(i);
@@ -103,7 +140,7 @@ const lock=async()=>{try{wl=await navigator.wakeLock?.request("screen")}catch(e)
 document.addEventListener("visibilitychange",()=>{if(live&&document.visibilityState==="visible")lock()});
 addEventListener("beforeunload",e=>{if(live){put();e.preventDefault();e.returnValue=""}});
 function ui(){$("rect").textContent=live?hms(now()):"";document.body.classList.toggle("rec",live);window.corner&&corner()}
-function mark(){$("recb").classList.toggle("act",want);$("recb").textContent=want?"⏺ Enregistrement activé":"⏺ Enregistrer"}
+function mark(){$("recb").classList.toggle("act",want);$("recb").textContent=want?"⏺ Enregistrer : oui":"⏺ Enregistrer : non"}
 async function begin(mode,langs,withAudio=true){
  if(live)await end(true);
  if(!want)return null;
@@ -141,7 +178,7 @@ const flash=(b,t)=>{const o=b.dataset.o||(b.dataset.o=b.textContent);b.textConte
 async function show(hi){
  const L=(await list()).sort((a,b)=>b.id-a.id);cache={};L.forEach(s=>cache[s.id]=s);
  const B=(a,t,c)=>'<button type="button" data-a="'+a+'"'+(c?' class="'+c+'"':'')+'>'+t+'</button>';
- $("slist").innerHTML=L.length?L.map(s=>{const cur=S&&S.id===s.id;return '<div class="srow'+(s.id===hi||cur?" new":"")+'" data-id="'+s.id+'"><div class="sh"><b>'+new Date(s.id).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+' · '+new Date(s.id).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</b><span>'+mins(dur(s))+' · '+s.lines.length+' phrases'+(s.audio===false?' · texte seul':'')+(cur?' · ⏺ en cours':s.end?'':' · interrompu')+'</span></div><div class="sb">'+(s.audio===false?"":B("play","▶ Écouter"))+B("share","📤 Partager","go")+B("ai","✨ Synthèse")+B("txt","📄 Texte")+(s.audio===false?"":B("audio","🎧 Audio"))+(cur?"":B("del","🗑","ghost"))+'</div></div>'}).join(""):'<p class="hint">Aucun enregistrement pour l\'instant. Active <b>⏺ Enregistrer</b> puis <b>▶ Démarrer</b>.</p>';
+ $("slist").innerHTML=L.length?L.map(s=>{const cur=S&&S.id===s.id;return '<div class="srow'+(s.id===hi||cur?" new":"")+'" data-id="'+s.id+'"><div class="sh"><b>'+new Date(s.id).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+' · '+new Date(s.id).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</b><span>'+mins(dur(s))+' · '+s.lines.length+' phrases'+(s.audio===false?' · texte seul':'')+(cur?' · ⏺ en cours':s.end?'':' · interrompu')+'</span></div><div class="sb">'+(s.audio===false?"":B("play","▶ Écouter"))+B("share","📤 Partager","go")+B("ai","✨ Synthèse")+B("txt","📄 Texte")+(s.audio===false?"":B("audio","🎧 Audio"))+(cur?"":B("del","🗑","ghost"))+'</div></div>'}).join(""):'<p class="hint">Aucune session pour l\'instant. Mets <b>⏺ Enregistrer : oui</b>, puis <b>▶ Démarrer</b>.</p>';
  if(!$("sdlg").open)$("sdlg").showModal()}
 $("slist").onclick=async e=>{
  const b=e.target.closest("button[data-a]");if(!b)return;const row=b.closest(".srow"),s=cache[row.dataset.id],a=b.dataset.a;
@@ -172,7 +209,7 @@ let turn=0,cur=0,auto=false,rec,on=false,size=56,live=null,seq=0,timer=null,last
 const save=()=>{try{localStorage.setItem("spk",JSON.stringify(P))}catch(e){}};
 const code=v=>v==="zh-CN"?"zh":v.slice(0,2);
 const fix=t=>t.replace(/(small |little )?lipoprotein\s*(petit|little|small)?\s*\(?a\)?(?=[\s.,;:!?]|$)/gi,"Lp(a)").replace(/lipoprot\w*\s*petit\s*a\b/gi,"Lp(a)").replace(/\bLP ?\(a\)|\bLPA\b/gi,"Lp(a)").replace(/\b(obese (patients|people|subjects)|patients in obesity|patients in a situation of obesity|obesity patients)\b/gi,"patients with obesity").replace(/\bnon-obese\b/gi,"without obesity");
-const KEY=/(Lp\(a\)|(?<![\p{L}])(LDL|HDL|HbA1c|GLP-1|PCSK9|apolipoprot\p{L}*\s?B|obesity|obésité|diabetes|diabète|cardiovascula\p{L}*|risk|risque|cholest\p{L}*|insulin\p{L}*|statin\p{L}*|study|étude|treatment|traitement|nutrition\p{L}*|sport\p{L}*|mortality|mortalité|survival|survie|cohort\p{L}*)(?![\p{L}]))/giu;
+const KEY=/(Lp\(a\)|(?<![\p{L}])(LDL|HDL|HbA1c|GLP-1|PCSK9|apolipoprot\p{L}*\s?B|obesity|obésité|diabetes|diabète|cardiovascula\p{L}*|risk|risque|cholest\p{L}*|insulin\p{L}*|statin\p{L}*|study|étude|treatment|traitement|nutrition\p{L}*|sport\p{L}*|mortality|mortalité|survival|survie|cohort\p{L}*|levier\p{L}*|lever\p{L}*|frein\p{L}*|barrier\p{L}*|motivation\p{L}*)(?![\p{L}]))/giu;
 const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 window.__hl=t=>hl(t);const hl=t=>esc(t).replace(KEY,'<mark>$1</mark>').replace(/(^|[\s(])(\d+([.,]\d+)?\s?(%|mg\/dL|mg|kg|g\/L|mmol\/L|ans|years|ml)?)/g,'$1<mark class="n">$2</mark>');
 const target=i=>{const own=code(P[i].l);const o=P.find((p,j)=>j!==i&&code(p.l)!==own);return o?code(o.l):(own==="fr"?"en":"fr")};
@@ -249,7 +286,7 @@ const g=k=>{try{return localStorage.getItem(k)}catch(e){return null}},sv=(k,v)=>
 let names={};try{names=JSON.parse(g("pnames")||"{}")}catch(e){}
 const opts=sel=>Object.entries(L2).map(([k,v])=>'<option value="'+k+'"'+(k===sel?" selected":"")+'>'+v+'</option>').join("");
 function proOn(){return !!g("pkey")}
-function mark(){$("pro").classList.toggle("act",proOn());$("pro").textContent=proOn()?"✨ Mode Pro actif":"✨ Mode Pro";["spk","add","ma","vx"].forEach(id=>$(id).style.display=proOn()?"none":"")}
+function mark(){$("pro").classList.toggle("act",proOn());$("pro").textContent=proOn()?"✨ Mode Pro actif":"✨ Mode Pro";document.querySelector(".z2").style.display=proOn()?"none":"";["ma","vx"].forEach(id=>{($(id).closest(".orow")||$(id)).style.display=proOn()?"none":""})}
 $("pro").onclick=()=>{$("pkey").value=g("pkey")||"";$("pla").innerHTML=opts(g("pla")||"fr");$("plb").innerHTML=opts(g("plb")||"en");$("pdlg").showModal()};
 $("pok").onclick=e=>{e.preventDefault();const k=$("pkey").value.trim();if(k){sv("pkey",k);sv("pla",$("pla").value);sv("plb",$("plb").value)}$("pdlg").close();mark()};
 $("poff").onclick=e=>{e.preventDefault();sv("pkey",null);$("pdlg").close();mark()};
@@ -275,4 +312,13 @@ async function proStop(){try{client&&client.stop()}catch(e){}running=false;docum
  if(!window.REC.on()){$("st").textContent="Arrêté";return}$("st").textContent="Finalisation de l'enregistrement…";const id=window.REC.id();
  await Promise.race([finished,new Promise(r=>setTimeout(r,4000))]);window.REC.setLines(full());await window.REC.end(false,id);$("st").textContent="Arrêté · enregistrement sauvegardé"}
 $("go").addEventListener("click",e=>{if(!proOn())return;e.stopImmediatePropagation();running?proStop():proStart()},true);
+</script>
+<script>
+(()=>{const $=i=>document.getElementById(i);
+$("opt").onclick=()=>$("odlg").showModal();
+$("oclose").onclick=()=>$("odlg").close();
+["vx","pro","hide"].forEach(id=>$(id).addEventListener("click",()=>$("odlg").open&&$("odlg").close(),true));
+const m=()=>{const a=[];if($("pro").classList.contains("act"))a.push("✨ Mode Pro");else{if($("vx").classList.contains("act"))a.push("🎙 Voix auto");if($("ma").classList.contains("act"))a.push("🌐 Langue auto")}$("modes").textContent=a.join(" · ")};
+const o=new MutationObserver(m);["pro","vx","ma"].forEach(id=>o.observe($(id),{attributes:true,attributeFilter:["class"]}));m();
+})();
 </script></body></html>
